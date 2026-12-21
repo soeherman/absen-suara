@@ -1,0 +1,665 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Absen Panen Karya</title>
+<meta name="description" content="Absen pengunjung berbasis suara untuk stand panen karya siswa Rekayasa Perangkat Lunak SMK Negeri 2 Kraksaan.">
+<meta name="theme-color" content="#f26a1b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<style>
+/* Layout: two columns on wide screens (big microphone panel left, visitor ledger right); stacked on phones and tablets in portrait. Single light look: white ground, orange accent. */
+:root {
+  --bg: #ffffff;
+  --surface: #fbf8f5;
+  --line: #eee6de;
+  --fg: #241a13;
+  --muted: #76675b;
+  --accent: #f26a1b;
+  --accent-strong: #c94a08;
+  --accent-ink: #b03f06;
+  --accent-soft: #fff0e4;
+  --ok: #1d7f45;
+  --ok-soft: #e8f6ee;
+  --bad: #b3321f;
+  --font: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color-scheme: light;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+[hidden] { display: none !important; }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.5;
+  padding-block: 20px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.shell { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+h1, h2, p { margin: 0; }
+h1, h2 { text-wrap: balance; }
+button, input { font: inherit; color: inherit; }
+button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* Header */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.mark {
+  flex: none; width: 46px; height: 46px; border-radius: 13px;
+  background: var(--accent-strong); color: #fff;
+  display: grid; place-items: center;
+  font-weight: 800; font-size: 13px; letter-spacing: .04em;
+}
+h1 { font-size: 22px; font-weight: 800; letter-spacing: -.01em; line-height: 1.15; }
+.sub { color: var(--muted); font-size: 13.5px; margin-top: 2px; }
+.clock { text-align: right; font-variant-numeric: tabular-nums; }
+#jam { display: block; font-size: 24px; font-weight: 700; letter-spacing: .01em; line-height: 1.1; }
+#tgl { display: block; color: var(--muted); font-size: 13px; }
+.wib { color: var(--accent-ink); font-size: 12px; font-weight: 700; letter-spacing: .06em; margin-left: 4px; }
+
+/* Layout */
+.grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.panel { border: 1px solid var(--line); border-radius: 20px; padding: 22px; min-width: 0; }
+.capture { background: var(--surface); display: flex; flex-direction: column; align-items: stretch; gap: 14px; }
+h2 { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .09em; color: var(--accent-ink); }
+.lead { font-size: 17px; font-weight: 600; line-height: 1.4; min-height: 48px; }
+
+/* Microphone */
+.micwrap { display: grid; place-items: center; padding: 14px 0 8px; }
+.mic {
+  width: 132px; height: 132px; border-radius: 50%; border: 0; cursor: pointer;
+  background: var(--accent); color: #fff;
+  display: grid; place-items: center;
+  box-shadow: 0 0 0 10px var(--accent-soft);
+  transition: transform .15s ease, background .15s ease;
+}
+.mic:hover:not(:disabled) { background: #e85f10; }
+.mic:active:not(:disabled) { transform: scale(.97); }
+.mic:disabled { background: #e8d9cd; box-shadow: 0 0 0 10px #f4ece5; cursor: default; }
+.mic svg { width: 54px; height: 54px; }
+.mic .ico-stop { display: none; }
+.capture[data-state="listening"] .mic { background: var(--accent-strong); animation: pulse 1.7s ease-out infinite; }
+.capture[data-state="listening"] .ico-mic { display: none; }
+.capture[data-state="listening"] .ico-stop { display: block; }
+@keyframes pulse {
+  0% { box-shadow: 0 0 0 10px var(--accent-soft), 0 0 0 10px rgba(242,106,27,.35); }
+  100% { box-shadow: 0 0 0 10px var(--accent-soft), 0 0 0 34px rgba(242,106,27,0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .capture[data-state="listening"] .mic { animation: none; box-shadow: 0 0 0 16px rgba(242,106,27,.28); }
+  .mic { transition: none; }
+}
+.heard { min-height: 24px; text-align: center; color: var(--muted); font-size: 15px; font-style: italic; overflow-wrap: anywhere; }
+
+/* Form */
+form { display: flex; flex-direction: column; gap: 8px; }
+label { font-size: 13px; font-weight: 600; color: var(--muted); }
+input[type="text"] {
+  width: 100%; border: 1.5px solid var(--line); background: var(--bg);
+  border-radius: 14px; padding: 14px 16px; font-size: 18px; font-weight: 600;
+}
+input[type="text"]::placeholder { color: #b3a498; font-weight: 400; }
+input[type="text"]:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+.btn {
+  border-radius: 999px; padding: 12px 22px; font-weight: 700; font-size: 15px;
+  border: 1.5px solid transparent; cursor: pointer; transition: background .15s ease, border-color .15s ease;
+}
+.btn.primary { background: var(--accent-strong); color: #fff; flex: 1 1 200px; }
+.btn.primary:hover:not(:disabled) { background: #b34107; }
+.btn.primary:disabled { background: #e1cfc2; color: #fff; cursor: default; }
+.btn.ghost { background: var(--bg); border-color: var(--line); color: var(--fg); }
+.btn.ghost:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-ink); }
+.btn.ghost:disabled { color: #b3a498; cursor: default; }
+.msg { min-height: 44px; border-radius: 12px; padding: 0; font-size: 14.5px; font-weight: 600; }
+.msg.ok, .msg.warn, .msg.bad { padding: 10px 14px; }
+.msg.ok { background: var(--ok-soft); color: var(--ok); }
+.msg.warn { background: var(--accent-soft); color: var(--accent-ink); }
+.msg.bad { background: #fdebe8; color: var(--bad); }
+
+/* Ledger */
+.ledger { background: var(--bg); display: flex; flex-direction: column; gap: 14px; }
+.ledger-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.count { margin-top: 6px; font-size: 15px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.count b { color: var(--fg); font-size: 26px; font-weight: 800; margin-right: 2px; }
+.hint { color: var(--muted); font-size: 13px; }
+.banner { background: var(--accent-soft); color: var(--accent-ink); border-radius: 12px; padding: 10px 14px; font-size: 14px; font-weight: 600; }
+.list { list-style: none; margin: 0; padding: 0; min-width: 0; }
+.row {
+  display: grid; grid-template-columns: 3.6rem minmax(0, 1fr) auto auto; align-items: center; gap: 10px;
+  padding: 12px 2px; border-top: 1px solid var(--line);
+}
+.row .t { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--accent-ink); }
+.row .n { font-weight: 600; font-size: 16px; overflow-wrap: anywhere; }
+.row .d { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.row .x {
+  background: none; border: 0; cursor: pointer; color: var(--muted); font-size: 13px; font-weight: 600;
+  padding: 8px 10px; border-radius: 8px;
+}
+.row .x:hover { color: var(--bad); background: #fdebe8; }
+.row .x.armed { color: #fff; background: var(--bad); }
+.empty { color: var(--muted); padding: 28px 4px; text-align: center; border-top: 1px solid var(--line); }
+
+@media (min-width: 880px) {
+  body { padding-block: 32px 48px; }
+  .grid { grid-template-columns: minmax(0, 420px) minmax(0, 1fr); align-items: start; gap: 22px; }
+  .list { max-height: 64vh; overflow-y: auto; }
+  h1 { font-size: 26px; }
+}
+</style>
+</head>
+<body>
+
+<div class="shell">
+  <header class="top">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">RPL</span>
+      <div>
+        <h1>Absen Panen Karya</h1>
+        <p class="sub">Rekayasa Perangkat Lunak · SMK Negeri 2 Kraksaan</p>
+      </div>
+    </div>
+    <div class="clock">
+      <span id="jam">--.--.--</span>
+      <span id="tgl"></span>
+    </div>
+  </header>
+
+  <main class="grid">
+    <section class="panel capture" id="capture" data-state="idle" aria-labelledby="capTitle">
+      <h2 id="capTitle">Catat kehadiran</h2>
+      <p class="lead" id="lead">Menyiapkan mikrofon…</p>
+
+      <div class="micwrap">
+        <button type="button" class="mic" id="mic" aria-label="Mulai merekam nama" disabled>
+          <svg class="ico-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="9" y="3" width="6" height="11" rx="3"></rect>
+            <path d="M5 11a7 7 0 0 0 14 0"></path>
+            <path d="M12 18v3"></path>
+          </svg>
+          <svg class="ico-stop" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <rect x="6" y="6" width="12" height="12" rx="3"></rect>
+          </svg>
+        </button>
+      </div>
+      <p class="heard" id="heard" aria-live="polite"></p>
+
+      <form id="form" autocomplete="off">
+        <label for="nama">Nama pengunjung</label>
+        <input type="text" id="nama" name="nama" maxlength="80" placeholder="Sebutkan atau ketik nama" enterkeyhint="done">
+        <div class="actions">
+          <button type="submit" class="btn primary" id="simpan" disabled>Simpan kehadiran</button>
+          <button type="button" class="btn ghost" id="ulang">Ulangi</button>
+        </div>
+      </form>
+      <p class="msg" id="msg" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="panel ledger" aria-labelledby="ledTitle">
+      <div class="ledger-head">
+        <div>
+          <h2 id="ledTitle">Daftar pengunjung</h2>
+          <p class="count"><b id="cToday">0</b> hari ini · <span id="cAll">0</span> total</p>
+        </div>
+        <button type="button" class="btn ghost" id="unduh" disabled>Unduh CSV</button>
+      </div>
+      <p class="hint">Data tersimpan di browser perangkat ini. Unduh CSV secara berkala sebagai cadangan.</p>
+      <p class="banner" id="banner" hidden></p>
+      <ol class="list" id="list"></ol>
+      <p class="empty" id="empty">Belum ada pengunjung. Ketuk mikrofon untuk mencatat yang pertama.</p>
+    </section>
+  </main>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var TZ = 'Asia/Jakarta';
+  var LS_KEY = 'absen-panen-karya-v1';
+  function $(id) { return document.getElementById(id); }
+  function noop() {}
+
+  var el = {
+    capture: $('capture'), lead: $('lead'), mic: $('mic'), heard: $('heard'),
+    form: $('form'), nama: $('nama'), simpan: $('simpan'), ulang: $('ulang'), msg: $('msg'),
+    list: $('list'), empty: $('empty'), banner: $('banner'),
+    cToday: $('cToday'), cAll: $('cAll'), unduh: $('unduh'), jam: $('jam'), tgl: $('tgl')
+  };
+
+  var fTime = new Intl.DateTimeFormat('id-ID', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  var fTimeS = new Intl.DateTimeFormat('id-ID', { timeZone: TZ, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+  var fClock = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+  var fDate = new Intl.DateTimeFormat('id-ID', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  var fShort = new Intl.DateTimeFormat('id-ID', { timeZone: TZ, day: 'numeric', month: 'short' });
+  var fKey = new Intl.DateTimeFormat('en-CA', { timeZone: TZ });
+
+  var dict = null;
+  var rows = [];                   // { id, name, at } newest first
+  var spoken = '', partial = '';
+  var accepting = false, useLang = true, langTried = false;
+  var stopTimer = null, msgTimer = null, armTimer = null;
+  var armed = null;
+  var banners = {};
+
+  /* ---------- speech recognition (Web Speech API) ---------- */
+  function makeSpeech() {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return null;
+    var rec = null, st = 'idle', stopAsked = false, endReason = null;
+    var hP = [], hF = [], hS = [], waiters = [];
+
+    function setState(s, reason) {
+      st = s;
+      hS.slice().forEach(function (f) { f({ state: s, reason: reason }); });
+      if (s === 'idle') { waiters.splice(0).forEach(function (w) { w(); }); }
+    }
+    function langOf(opts) {
+      if (opts && opts.language) return opts.language === 'id' ? 'id-ID' : opts.language;
+      return navigator.language || 'id-ID';
+    }
+
+    return {
+      start: function (opts) {
+        return new Promise(function (resolve, reject) {
+          if (st !== 'idle') { resolve(); return; }
+          try {
+            rec = new SR();
+            rec.lang = langOf(opts);
+            rec.continuous = false;
+            rec.interimResults = true;
+            rec.maxAlternatives = 1;
+            stopAsked = false;
+            endReason = null;
+            rec.onstart = function () { if (st === 'starting') setState('listening'); };
+            rec.onresult = function (ev) {
+              var interim = '', fin = '';
+              for (var i = ev.resultIndex; i < ev.results.length; i++) {
+                var r = ev.results[i];
+                if (r.isFinal) fin += r[0].transcript; else interim += r[0].transcript;
+              }
+              if (interim) hP.forEach(function (f) { f({ text: interim }); });
+              if (fin) {
+                hP.forEach(function (f) { f({ text: '' }); });
+                hF.forEach(function (f) { f({ text: fin }); });
+              }
+            };
+            rec.onerror = function (ev) {
+              var c = ev && ev.error;
+              if (c === 'not-allowed' || c === 'service-not-allowed') endReason = 'not_granted';
+              else if (c === 'language-not-supported') endReason = 'unavailable';
+              else if (c === 'no-speech') endReason = 'no_speech';
+              else if (c === 'network') endReason = 'network';
+              else if (c === 'audio-capture') endReason = 'no_mic';
+              else if (c === 'aborted') { /* stopped by the page */ }
+              else endReason = 'upstream_error';
+            };
+            rec.onend = function () {
+              var r = endReason || (stopAsked ? 'stopped' : undefined);
+              rec = null;
+              setState('idle', r);
+            };
+            setState('starting');
+            rec.start();
+            resolve();
+          } catch (e) {
+            rec = null;
+            setState('idle', 'upstream_error');
+            reject({ code: 'upstream_error', message: String(e) });
+          }
+        });
+      },
+      stop: function () {
+        return new Promise(function (resolve) {
+          if (!rec || st === 'idle') { resolve(); return; }
+          stopAsked = true;
+          waiters.push(resolve);
+          setState('finishing');
+          try { rec.stop(); } catch (e) {}
+        });
+      },
+      active: function () { return st !== 'idle'; },
+      onPartial: function (h) { hP.push(h); },
+      onFinal: function (h) { hF.push(h); },
+      onState: function (h) { hS.push(h); }
+    };
+  }
+
+  /* ---------- helpers ---------- */
+  function speechName(s) {
+    s = String(s || '').replace(/\s+/g, ' ').trim();
+    s = s.replace(/[.,;:!?]+$/, '').trim();
+    s = s.replace(/^(nama saya|nama aku|nama|saya|aku)\s+/i, '');
+    return s.split(' ').map(function (w) {
+      return w ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : w;
+    }).join(' ');
+  }
+
+  function flash(text, kind) {
+    el.msg.textContent = text;
+    el.msg.className = 'msg ' + (kind || '');
+    clearTimeout(msgTimer);
+    msgTimer = setTimeout(function () {
+      el.msg.textContent = '';
+      el.msg.className = 'msg';
+    }, kind === 'ok' ? 5000 : 8000);
+  }
+
+  function setBanner(key, text) {
+    if (text) banners[key] = text; else delete banners[key];
+    var keys = Object.keys(banners);
+    el.banner.textContent = keys.map(function (k) { return banners[k]; }).join(' ');
+    el.banner.hidden = !keys.length;
+  }
+
+  /* ---------- lead / mic UI ---------- */
+  function state() { return el.capture.dataset.state; }
+
+  function updateLead() {
+    var s = state();
+    var t;
+    if (!dict) {
+      t = 'Ketik nama di kolom bawah, lalu ketuk Simpan kehadiran.';
+    } else if (s === 'starting') {
+      t = 'Menyiapkan mikrofon…';
+    } else if (s === 'listening') {
+      t = 'Mendengarkan… sebutkan nama Anda.';
+    } else if (s === 'finishing') {
+      t = 'Memproses suara…';
+    } else if (el.nama.value.trim()) {
+      t = 'Periksa penulisan nama, lalu ketuk Simpan kehadiran.';
+    } else {
+      t = 'Ketuk mikrofon, lalu sebutkan nama Anda.';
+    }
+    el.lead.textContent = t;
+  }
+
+  function updateMic() {
+    var s = state();
+    el.mic.disabled = !dict || s === 'finishing';
+    el.mic.setAttribute('aria-label', s === 'listening' ? 'Selesai merekam' : 'Mulai merekam nama');
+    updateLead();
+  }
+
+  function renderHeard() {
+    var s = state();
+    if (s === 'listening' || s === 'finishing') {
+      var t = (spoken + (partial ? ' ' + partial : '')).replace(/\s+/g, ' ').trim();
+      el.heard.textContent = t ? 'Terdengar: ' + t : '';
+    } else if (dict) {
+      el.heard.textContent = '';
+    }
+  }
+
+  function disableVoice(text) {
+    dict = null;
+    el.mic.hidden = true;
+    el.mic.parentNode.hidden = true;
+    el.heard.textContent = text;
+    updateLead();
+  }
+
+  function initDict() {
+    if (!dict) {
+      disableVoice('Perekaman suara tidak tersedia di browser ini. Buka lewat Chrome atau Edge.');
+      return;
+    }
+    dict.onPartial(function (e) { partial = (e && e.text) || ''; renderHeard(); });
+    dict.onFinal(function (e) {
+      if (!accepting) return;
+      spoken += (e && e.text) || '';
+      partial = '';
+      el.nama.value = speechName(spoken);
+      renderHeard();
+      updateLead();
+    });
+    dict.onState(function (e) {
+      el.capture.dataset.state = e.state;
+      if (e.state === 'idle') {
+        clearTimeout(stopTimer);
+        partial = '';
+        handleEnd(e.reason);
+      }
+      renderHeard();
+      updateMic();
+    });
+    updateMic();
+  }
+
+  function handleEnd(reason) {
+    if (reason === 'not_granted') {
+      flash('Izin mikrofon belum diberikan. Izinkan mikrofon di browser, atau ketik nama di kolom bawah.', 'warn');
+    } else if (reason === 'unavailable') {
+      if (useLang && langTried) {
+        useLang = false;
+        flash('Bahasa Indonesia belum tersedia di browser ini. Ketuk mikrofon sekali lagi.', 'warn');
+      } else {
+        disableVoice('Perekaman suara tidak tersedia. Ketik nama di kolom bawah.');
+      }
+    } else if (reason === 'no_speech') {
+      flash('Suara tidak terdengar. Ketuk mikrofon dan coba lagi.', 'warn');
+    } else if (reason === 'network') {
+      flash('Perekaman suara butuh koneksi internet. Ketik nama di kolom bawah.', 'warn');
+    } else if (reason === 'no_mic') {
+      flash('Mikrofon tidak ditemukan atau sedang dipakai aplikasi lain.', 'warn');
+    } else if (reason === 'upstream_error') {
+      flash('Perekaman gagal. Ketuk mikrofon untuk mencoba lagi.', 'warn');
+    }
+  }
+
+  el.mic.addEventListener('click', function () {
+    if (!dict) return;
+    if (dict.active()) { dict.stop().catch(noop); return; }
+    spoken = ''; partial = ''; accepting = true;
+    el.nama.value = '';
+    langTried = useLang;
+    dict.start(useLang ? { language: 'id' } : undefined).catch(noop);
+  });
+
+  /* ---------- storage (browser localStorage) ---------- */
+  function loadLocal() {
+    try {
+      var a = JSON.parse(localStorage.getItem(LS_KEY) || '[]');
+      if (Array.isArray(a)) {
+        return a.filter(function (r) {
+          return r && typeof r.id === 'string' && typeof r.name === 'string' && typeof r.at === 'number';
+        });
+      }
+    } catch (e) {}
+    return [];
+  }
+  function saveLocal() {
+    try {
+      localStorage.setItem(LS_KEY, JSON.stringify(rows));
+      setBanner('storage', '');
+      return true;
+    } catch (e) {
+      setBanner('storage', 'Penyimpanan browser tidak bisa dipakai. Unduh CSV sekarang agar data tidak hilang.');
+      return false;
+    }
+  }
+
+  /* ---------- render ledger ---------- */
+  function render() {
+    var todayKey = fKey.format(new Date());
+    var today = 0;
+    el.list.textContent = '';
+    rows.forEach(function (r) {
+      var isToday = fKey.format(r.at) === todayKey;
+      if (isToday) today++;
+      var li = document.createElement('li');
+      li.className = 'row';
+      var t = document.createElement('span'); t.className = 't'; t.textContent = fTime.format(r.at);
+      var n = document.createElement('span'); n.className = 'n'; n.textContent = r.name;
+      var d = document.createElement('span'); d.className = 'd'; d.textContent = isToday ? '' : fShort.format(r.at);
+      var x = document.createElement('button');
+      x.type = 'button';
+      x.className = 'x' + (armed === r.id ? ' armed' : '');
+      x.textContent = armed === r.id ? 'Yakin hapus?' : 'Hapus';
+      x.addEventListener('click', function () { onDelete(r); });
+      li.appendChild(t); li.appendChild(n); li.appendChild(d); li.appendChild(x);
+      el.list.appendChild(li);
+    });
+    el.cToday.textContent = String(today);
+    el.cAll.textContent = String(rows.length);
+    el.empty.hidden = rows.length > 0;
+    el.unduh.disabled = !rows.length;
+  }
+
+  function onDelete(r) {
+    if (armed !== r.id) {
+      armed = r.id;
+      clearTimeout(armTimer);
+      armTimer = setTimeout(function () { armed = null; render(); }, 4000);
+      render();
+      return;
+    }
+    armed = null;
+    clearTimeout(armTimer);
+    rows = rows.filter(function (x) { return x.id !== r.id; });
+    saveLocal();
+    render();
+  }
+
+  /* ---------- save ---------- */
+  function resetForm() {
+    accepting = false;
+    spoken = ''; partial = '';
+    el.nama.value = '';
+    renderHeard();
+    updateLead();
+  }
+
+  function save() {
+    var name = el.nama.value.replace(/\s+/g, ' ').trim();
+    if (!name) {
+      flash('Sebutkan atau ketik nama dulu.', 'warn');
+      el.nama.focus();
+      return;
+    }
+    accepting = false;
+    if (dict && dict.active()) dict.stop().catch(noop);
+    // The time is stamped at the moment of saving.
+    var rec = { id: 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: name.slice(0, 80), at: Date.now() };
+    rows.unshift(rec);
+    var ok = saveLocal();
+    render();
+    flash((ok ? 'Tercatat: ' : 'Tercatat sementara: ') + rec.name + ' · ' + fTime.format(rec.at) + ' WIB', ok ? 'ok' : 'warn');
+    resetForm();
+  }
+
+  el.form.addEventListener('submit', function (e) { e.preventDefault(); save(); });
+  el.ulang.addEventListener('click', function () {
+    accepting = false;
+    if (dict && dict.active()) dict.stop().catch(noop);
+    resetForm();
+    el.nama.focus();
+  });
+  el.nama.addEventListener('input', updateLead);
+
+  /* ---------- CSV export ---------- */
+  function q(s) {
+    s = String(s);
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return '"' + s.replace(/"/g, '""') + '"';
+  }
+  function downloadBlob(blob, filename) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
+  }
+  el.unduh.addEventListener('click', function () {
+    if (!rows.length) return;
+    var asc = rows.slice().sort(function (a, b) { return a.at - b.at; });
+    var lines = ['No,Nama,Tanggal,Jam (WIB)'];
+    asc.forEach(function (r, i) {
+      lines.push([i + 1, q(r.name), fKey.format(r.at), fClock.format(r.at)].join(','));
+    });
+    var blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    try {
+      downloadBlob(blob, 'absen-panen-karya-' + fKey.format(new Date()) + '.csv');
+      flash('Daftar kehadiran diunduh. Cek folder Unduhan.', 'ok');
+    } catch (e) {
+      flash('Gagal mengunduh. Coba lagi.', 'bad');
+    }
+  });
+
+  /* ---------- clock ---------- */
+  function tick() {
+    var now = new Date();
+    el.jam.textContent = fTimeS.format(now);
+    var wib = document.createElement('span');
+    wib.className = 'wib';
+    wib.textContent = 'WIB';
+    el.jam.appendChild(wib);
+    var k = fDate.format(now);
+    if (el.tgl.textContent !== k) {
+      var first = !el.tgl.textContent;
+      el.tgl.textContent = k;
+      if (!first) render();
+    }
+  }
+  tick();
+  setInterval(tick, 1000);
+
+  /* ---------- keep the screen on (tablet at the stand) ---------- */
+  var wake = null;
+  function keepAwake() {
+    try {
+      if (!('wakeLock' in navigator) || document.visibilityState !== 'visible') return;
+      navigator.wakeLock.request('screen').then(function (l) {
+        wake = l;
+        l.addEventListener('release', function () { wake = null; });
+      }).catch(noop);
+    } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && !wake) keepAwake();
+  });
+
+  /* ---------- boot ---------- */
+  rows = loadLocal();
+  try { localStorage.setItem(LS_KEY + '-probe', '1'); localStorage.removeItem(LS_KEY + '-probe'); }
+  catch (e) { setBanner('storage', 'Penyimpanan browser tidak bisa dipakai. Unduh CSV sekarang agar data tidak hilang.'); }
+  if (location.protocol === 'file:') {
+    setBanner('origin', 'Halaman dibuka langsung dari file, jadi browser bisa menanyakan izin mikrofon berulang kali. Gunakan alamat localhost atau https (lihat petunjuk).');
+  } else if (window.isSecureContext === false) {
+    setBanner('origin', 'Alamat ini bukan https atau localhost, jadi browser akan memblokir mikrofon. Lihat petunjuk pemasangan.');
+  }
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(noop); } catch (e) {}
+  window.addEventListener('storage', function (e) {
+    if (e.key === LS_KEY) { rows = loadLocal(); render(); }
+  });
+  dict = makeSpeech();
+  initDict();
+  el.simpan.disabled = false;
+  render();
+  updateMic();
+  keepAwake();
+
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(noop);
+    });
+  }
+})();
+</script>
+</body>
+</html>

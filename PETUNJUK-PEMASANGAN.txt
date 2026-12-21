@@ -1,0 +1,190 @@
+ABSEN PANEN KARYA
+Absen pengunjung berbasis suara - Stand RPL SMK Negeri 2 Kraksaan
+=====================================================================
+
+ISI FOLDER
+  index.html                 Aplikasinya (satu file, tanpa instalasi tambahan)
+  manifest.webmanifest       Data agar bisa dipasang seperti aplikasi
+  sw.js                      Agar aplikasi tetap terbuka tanpa internet
+  icon-192.png, icon-512.png, icon-maskable-512.png   Ikon aplikasi
+  PETUNJUK-PEMASANGAN.txt    Petunjuk ini
+
+Jangan memisahkan file-file ini. Simpan semuanya dalam satu folder.
+
+
+HAL PENTING SEBELUM MULAI
+  1. Perekaman suara butuh INTERNET. Browser mengirim suara ke layanan
+     pengenalan suara (Google) untuk diubah menjadi teks. Tanpa internet,
+     pengunjung tetap bisa MENGETIK nama. Siapkan hotspot HP cadangan.
+  2. Gunakan Google Chrome atau Microsoft Edge. Firefox tidak mendukung
+     perekaman suara. Di iPad pakai Safari (lihat bagian iPad).
+  3. Mikrofon hanya jalan di alamat yang "aman": https://... atau
+     http://localhost... Jangan membuka lewat alamat seperti
+     http://192.168.1.5, karena browser akan memblokir mikrofon.
+  4. Data kehadiran tersimpan di BROWSER pada perangkat itu. Artinya:
+       - Satu perangkat = satu daftar. Daftar laptop dan tablet terpisah.
+       - Selalu buka lewat ALAMAT YANG SAMA. Alamat berbeda (misalnya
+         localhost:8080 dan 127.0.0.1:5500) berarti daftar berbeda.
+       - Menghapus "data penjelajahan / cache / cookie" juga menghapus
+         daftar. Jangan lakukan itu selama acara.
+       - Tekan "Unduh CSV" secara berkala (misalnya tiap istirahat dan
+         saat acara selesai) sebagai cadangan.
+  5. Di perangkat bersama, jangan pakai mode Penyamaran / Incognito.
+     Data akan hilang saat jendelanya ditutup.
+
+
+=====================================================================
+CARA A - DI LAPTOP (paling cepat, tanpa hosting)
+=====================================================================
+Ekstrak ZIP dulu sehingga menjadi folder "absen-panen-karya". Lalu pilih
+salah satu:
+
+A1. VS Code + Live Server (paling mudah untuk anak RPL)
+    1. Buka VS Code, pilih File > Open Folder, pilih folder absen-panen-karya.
+    2. Pasang ekstensi "Live Server" (Ritwick Dey) jika belum ada.
+    3. Klik kanan index.html > "Open with Live Server".
+    4. Chrome terbuka di alamat http://127.0.0.1:5500 . Catat alamat ini
+       dan pakai terus alamat yang sama.
+
+A2. Python (jika sudah terpasang)
+    1. Buka Terminal / Command Prompt di dalam folder absen-panen-karya.
+    2. Jalankan:   python -m http.server 8080
+       (di Mac/Linux kadang:  python3 -m http.server 8080)
+    3. Buka Chrome ke  http://localhost:8080
+    4. Biarkan jendela terminal tetap terbuka selama acara.
+
+A3. Node.js (jika sudah terpasang)
+    1. Di dalam folder, jalankan:   npx serve -l 8080
+    2. Buka Chrome ke  http://localhost:8080
+
+Saat pertama kali menekan tombol mikrofon, Chrome menanyakan izin
+mikrofon. Pilih "Izinkan". Untuk pemakaian penuh layar (kiosk), tekan F11.
+
+Jangan klik dua kali index.html langsung dari folder. Cara itu masih
+bisa jalan, tetapi Chrome dapat menanyakan izin mikrofon berulang kali.
+
+
+=====================================================================
+CARA B - DI TABLET (dan laptop) LEWAT HTTPS
+=====================================================================
+Tablet tidak bisa membuka "localhost" milik laptop, dan alamat jaringan
+lokal (192.168...) memblokir mikrofon. Jadi untuk tablet, taruh folder
+ini di hosting gratis yang memakai https. Cukup dilakukan sekali.
+
+B1. GitHub Pages
+    1. Buat akun GitHub, lalu buat repository baru (misalnya
+       "absen-panen-karya"), atur ke Public.
+    2. Unggah semua file dari folder ini ke repository (tombol
+       "Add file" > "Upload files"), lalu Commit.
+    3. Buka Settings > Pages. Pada "Build and deployment", pilih
+       "Deploy from a branch", branch "main", folder "/ (root)", Save.
+    4. Tunggu 1-2 menit. Alamatnya berbentuk:
+       https://NAMAAKUN.github.io/absen-panen-karya/
+
+B2. Netlify Drop
+    1. Buka app.netlify.com/drop di browser.
+    2. Seret (drag) seluruh folder absen-panen-karya ke halaman itu.
+    3. Anda mendapat alamat https. Jika diminta, buat akun gratis supaya
+       situsnya tidak dihapus otomatis.
+
+Aplikasi ini hanya berisi file statis. Tidak ada data pengunjung yang
+dikirim ke hosting. Daftar nama tetap hanya di browser perangkat.
+
+Pasang ke tablet ANDROID (Chrome)
+    1. Buka alamat https tadi di Chrome.
+    2. Ketuk menu titik tiga > "Instal aplikasi" (atau "Tambahkan ke
+       layar utama"). Ikon oranye bermikrofon muncul di layar utama.
+    3. Buka dari ikon itu. Izinkan mikrofon saat diminta.
+    4. Di Pengaturan tablet, matikan "layar mati otomatis" atau atur
+       waktunya lebih lama. Aplikasi juga meminta layar tetap menyala
+       selama halamannya terbuka.
+
+Pasang ke IPAD (Safari)
+    1. Buka alamat https di Safari.
+    2. Aktifkan Dikte: Pengaturan > Umum > Papan Ketik > Aktifkan Dikte.
+       Pastikan Siri aktif.
+    3. Izinkan mikrofon untuk situs itu saat Safari bertanya.
+    4. Untuk perekaman suara, gunakan Safari biasa (simpan sebagai
+       bookmark). Jika dipasang ke Layar Utama, perekaman suara di iPad
+       bisa tidak berfungsi. Tes dulu sebelum acara. Kolom ketik nama
+       tetap bisa dipakai.
+
+Setelah dibuka sekali dengan internet, halaman dan ikonnya tersimpan di
+perangkat, jadi aplikasi tetap terbuka walau internet mati. Hanya
+perekaman suaranya yang butuh internet.
+
+
+=====================================================================
+CARA PAKAI DI STAND
+=====================================================================
+  1. Pengunjung mengetuk tombol mikrofon besar dan menyebutkan nama.
+     Contoh: "Budi Santoso". Awalan "nama saya" dibuang otomatis.
+  2. Setelah jeda sebentar, rekaman berhenti sendiri dan nama muncul
+     di kolom. Periksa ejaannya, ketuk kolom untuk memperbaiki bila perlu.
+  3. Ketuk "Simpan kehadiran". Nama dan jam (WIB) masuk ke daftar.
+  4. Salah catat? Ketuk "Hapus" di baris itu, lalu ketuk lagi
+     ("Yakin hapus?") untuk menghapus.
+  5. "Unduh CSV" menyimpan daftar ke file yang bisa dibuka di Excel atau
+     Google Sheets. Kolomnya: No, Nama, Tanggal, Jam (WIB).
+
+Catatan: jam diambil dari jam perangkat dan ditampilkan dalam WIB.
+Pastikan jam tablet/laptop sudah benar sebelum acara.
+
+
+=====================================================================
+DAFTAR CEK SEBELUM ACARA
+=====================================================================
+  [ ] Aplikasi terbuka di Chrome/Edge (laptop) atau Chrome (tablet)
+  [ ] Izin mikrofon sudah "Izinkan"
+  [ ] Tes: sebutkan satu nama, simpan, lalu hapus barisnya
+  [ ] Tes "Unduh CSV" dan file bisa dibuka
+  [ ] Internet atau hotspot cadangan tersedia
+  [ ] Tablet/laptop terhubung ke charger, layar tidak mati otomatis
+  [ ] Jam perangkat sudah benar
+  [ ] Tidak memakai mode Penyamaran
+
+
+=====================================================================
+MASALAH UMUM
+=====================================================================
+Tombol mikrofon tidak muncul / ada tulisan "Perekaman suara tidak
+tersedia"
+    Browser tidak mendukung. Pakai Chrome atau Edge. Di Safari/iPad,
+    aktifkan Dikte (lihat bagian iPad).
+
+"Izin mikrofon belum diberikan"
+    Klik ikon gembok di sebelah alamat > Mikrofon > Izinkan, lalu muat
+    ulang halaman. Di Android: Pengaturan > Aplikasi > Chrome > Izin >
+    Mikrofon.
+
+"Perekaman suara butuh koneksi internet"
+    Sambungkan internet atau hotspot. Sementara itu ketik nama manual.
+
+"Suara tidak terdengar"
+    Dekatkan mikrofon, bicara agak jelas, ketuk mikrofon dan coba lagi.
+    Nama yang salah dengar bisa dibetulkan di kolom sebelum disimpan.
+
+Muncul kotak oranye tentang file atau alamat yang tidak aman
+    Anda membuka lewat file langsung atau alamat jaringan lokal. Buka
+    lewat http://localhost... atau alamat https (Cara A atau B).
+
+Daftar tiba-tiba kosong
+    Kemungkinan alamat yang dibuka berbeda dari sebelumnya, atau data
+    penjelajahan terhapus. Buka alamat yang dipakai sebelumnya. Itu
+    sebabnya CSV perlu diunduh berkala.
+
+Kotak "Penyimpanan browser tidak bisa dipakai"
+    Browser memblokir penyimpanan (biasanya karena mode Penyamaran).
+    Keluar dari mode itu, atau segera Unduh CSV.
+
+
+=====================================================================
+MENGUBAH TAMPILAN (OPSIONAL)
+=====================================================================
+  - Nama acara / sekolah: cari teks "Absen Panen Karya" dan
+    "Rekayasa Perangkat Lunak · SMK Negeri 2 Kraksaan" di index.html.
+  - Warna oranye: ubah nilai --accent, --accent-strong, --accent-ink,
+    dan --accent-soft di bagian :root pada index.html.
+  - Setelah mengubah index.html di hosting https, naikkan nomor versi
+    pada baris "var CACHE = 'absen-panen-karya-v1';" di sw.js
+    (misalnya jadi v2) supaya tablet memuat versi terbaru.
