@@ -600,12 +600,19 @@ select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px
       el.capture.dataset.state = e.state;
       if (e.state === 'idle') {
         clearTimeout(stopTimer);
+        if (accepting && !spoken.trim() && partial.trim()) {
+          spoken = partial;
+          el.nama.value = speechName(spoken);
+        }
         partial = '';
         if (voiceAnalysisActive) {
           voiceAnalysisStopRequested = true;
           voiceStopTimer = setTimeout(stopVoiceAnalysis, 1200);
         }
         handleEnd(e.reason);
+        if (accepting && !spoken.trim() && (!e.reason || e.reason === 'stopped')) {
+          flash('Tidak ada teks dari suara. Kode: v6-' + (bergantian ? 'gantian' : 'serentak') + '. Coba lagi atau ketik nama.', 'warn');
+        }
       }
       renderHeard();
       updateMic();
@@ -641,7 +648,7 @@ select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px
 
   /* Di HP/tablet mikrofon hanya bisa dipakai satu proses: nama dulu, baru analisis suara. */
   var bergantian = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
-    (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+    (navigator.maxTouchPoints > 1 && window.matchMedia('(any-pointer: coarse)').matches);
   var primedContext = null, analysingAfter = false;
 
   function lockForm(on) {
