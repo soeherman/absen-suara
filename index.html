@@ -111,6 +111,14 @@ input[type="text"] {
 }
 input[type="text"]::placeholder { color: #b3a498; font-weight: 400; }
 input[type="text"]:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.voice-profile { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.voice-profile label { display: flex; flex-direction: column; gap: 5px; }
+select {
+  width: 100%; border: 1.5px solid var(--line); background: var(--bg);
+  border-radius: 12px; padding: 11px 12px; font-size: 14px;
+}
+select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.voice-note { color: var(--muted); font-size: 12px; line-height: 1.4; }
 .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
 .btn {
   border-radius: 999px; padding: 12px 22px; font-weight: 700; font-size: 15px;
@@ -198,6 +206,26 @@ input[type="text"]:focus { outline: none; border-color: var(--accent); box-shado
       <form id="form" autocomplete="off">
         <label for="nama">Nama pengunjung</label>
         <input type="text" id="nama" name="nama" maxlength="80" placeholder="Sebutkan atau ketik nama" enterkeyhint="done">
+        <div class="voice-profile">
+          <label for="gender">Jenis kelamin (perkiraan)
+            <select id="gender" name="gender">
+              <option value="">Belum terdeteksi</option>
+              <option value="Perempuan">Perempuan</option>
+              <option value="Laki-laki">Laki-laki</option>
+            </select>
+          </label>
+          <label for="umur">Perkiraan umur
+            <select id="umur" name="umur">
+              <option value="">Belum terdeteksi</option>
+              <option value="Anak (<=12)">Anak (&lt;=12)</option>
+              <option value="Remaja (13-17)">Remaja (13-17)</option>
+              <option value="Dewasa muda (18-29)">Dewasa muda (18-29)</option>
+              <option value="Dewasa (30-49)">Dewasa (30-49)</option>
+              <option value="Senior (50+)">Senior (50+)</option>
+            </select>
+          </label>
+        </div>
+        <p class="voice-note">Perkiraan dari karakter suara, bukan identitas. Operator dapat mengubah pilihan.</p>
         <div class="actions">
           <button type="submit" class="btn primary" id="simpan" disabled>Simpan kehadiran</button>
           <button type="button" class="btn ghost" id="ulang">Ulangi</button>
@@ -234,6 +262,7 @@ input[type="text"]:focus { outline: none; border-color: var(--accent); box-shado
   var el = {
     capture: $('capture'), lead: $('lead'), mic: $('mic'), heard: $('heard'),
     form: $('form'), nama: $('nama'), simpan: $('simpan'), ulang: $('ulang'), msg: $('msg'),
+    gender: $('gender'), umur: $('umur'),
     list: $('list'), empty: $('empty'), banner: $('banner'),
     cToday: $('cToday'), cAll: $('cAll'), unduh: $('unduh'), jam: $('jam'), tgl: $('tgl')
   };
@@ -246,12 +275,16 @@ input[type="text"]:focus { outline: none; border-color: var(--accent); box-shado
   var fKey = new Intl.DateTimeFormat('en-CA', { timeZone: TZ });
 
   var dict = null;
-  var rows = [];                   // { id, name, at } newest first
+  var rows = [];                   // { id, name, at, gender, ageRange } newest first
   var spoken = '', partial = '';
   var accepting = false, useLang = true, langTried = false;
   var stopTimer = null, msgTimer = null, armTimer = null;
   var armed = null;
   var banners = {};
+  var audioContext = null, audioStream = null, audioSource = null, audioAnalyser = null;
+  var pitchTimer = null, pitchSamples = [];
+  var voiceAnalysisActive = false, voiceAnalysisStopRequested = false, voiceAnalysisFinished = false;
+  var voiceStopTimer = null;
 
   /* ---------- speech recognition (Web Speech API) ---------- */
   function makeSpeech() {
@@ -334,6 +367,142 @@ input[type="text"]:focus { outline: none; border-color: var(--accent); box-shado
       onFinal: function (h) { hF.push(h); },
       onState: function (h) { hS.push(h); }
     };
+  }
+
+  /* ---------- perkiraan gender dan rentang umur dari pitch suara ---------- */
+  function estimatePitch(samples, sampleRate) {
+    var N = samples.length, i, lag, mean = 0, rms = 0;
+    for (i = 0; i < N; i++) mean += samples[i];
+    mean /= N;
+    for (i = 0; i < N; i++) rms += (samples[i] - mean) * (samples[i] - mean);
+    if (Math.sqrt(rms / N) < 0.01) return -1;
+
+    var minLag = Math.floor(sampleRate / 450);
+    var maxLag = Math.min(Math.ceil(sampleRate / 70), N >> 1);
+    var corr = [], best = 0;
+    // Autokorelasi ternormalisasi (-1..1), tidak bergantung pada keras-pelan suara.
+    for (lag = minLag; lag <= maxLag; lag++) {
+      var xy = 0, xx = 0, yy = 0;
+      for (i = 0; i < N - lag; i++) {
+        var x = samples[i] - mean, y = samples[i + lag] - mean;
+        xy += x * y; xx += x * x; yy += y * y;
+      }
+      corr[lag] = xy / (Math.sqrt(xx * yy) || 1);
+      if (corr[lag] > best) best = corr[lag];
+    }
+    if (best < 0.6) return -1;
+    // Ambil puncak pertama yang cukup tinggi supaya tidak salah satu oktaf.
+    for (lag = minLag + 1; lag < maxLag; lag++) {
+      if (corr[lag] >= 0.9 * best && corr[lag] >= corr[lag - 1] && corr[lag] >= corr[lag + 1]) return sampleRate / lag;
+    }
+    return -1;
+  }
+
+  function median(values) {
+    if (!values.length) return -1;
+    var sorted = values.slice().sort(function (a, b) { return a - b; });
+    var middle = Math.floor(sorted.length / 2);
+    return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+  }
+
+  function estimateVoiceProfile() {
+    // Minimal 5 potongan bersuara agar satu bunyi bising tidak menentukan hasil.
+    if (pitchSamples.length < 5) return { gender: '', ageRange: '', pitch: 0 };
+    var p = median(pitchSamples), gender, ageRange;
+    if (p >= 260) {
+      // Suara anak laki-laki dan perempuan hampir sama, jadi jenis kelamin dikosongkan.
+      gender = ''; ageRange = 'Anak (<=12)';
+    } else if (p >= 165) {
+      gender = 'Perempuan';
+      ageRange = p >= 235 ? 'Remaja (13-17)' : p >= 195 ? 'Dewasa muda (18-29)' : 'Dewasa (30-49)';
+    } else {
+      gender = 'Laki-laki';
+      ageRange = p >= 125 ? 'Dewasa muda (18-29)' : p >= 95 ? 'Dewasa (30-49)' : 'Senior (50+)';
+    }
+    return { gender: gender, ageRange: ageRange, pitch: Math.round(p) };
+  }
+
+  function samplePitch() {
+    if (!audioAnalyser) return;
+    var samples = new Float32Array(audioAnalyser.fftSize);
+    audioAnalyser.getFloatTimeDomainData(samples);
+    var pitch = estimatePitch(samples, audioContext.sampleRate);
+    if (pitch >= 70 && pitch <= 450) pitchSamples.push(pitch);
+  }
+
+  function stopVoiceAnalysis() {
+    if (voiceAnalysisFinished) return;
+    clearTimeout(voiceStopTimer);
+    voiceStopTimer = null;
+    voiceAnalysisFinished = true;
+    voiceAnalysisStopRequested = false;
+    voiceAnalysisActive = false;
+    clearInterval(pitchTimer);
+    pitchTimer = null;
+    var profile = estimateVoiceProfile();
+    el.gender.value = profile.gender;
+    el.umur.value = profile.ageRange;
+
+    if (audioStream) {
+      audioStream.getTracks().forEach(function (track) { track.stop(); });
+    }
+    audioStream = null;
+    audioSource = null;
+    audioAnalyser = null;
+    if (audioContext) {
+      try { audioContext.close(); } catch (e) {}
+    }
+    audioContext = null;
+
+    if (profile.pitch) {
+      flash('Perkiraan suara (' + profile.pitch + ' Hz): ' + (profile.gender || 'jenis kelamin belum pasti') + ' · ' + profile.ageRange + '. Periksa sebelum disimpan.', 'warn');
+    } else {
+      flash('Jenis suara belum terdeteksi. Ucapkan nama lebih panjang, atau pilih manual.', 'warn');
+    }
+  }
+
+  function startVoiceAnalysis() {
+    clearTimeout(voiceStopTimer);
+    voiceStopTimer = null;
+    voiceAnalysisActive = true;
+    voiceAnalysisStopRequested = false;
+    voiceAnalysisFinished = false;
+    pitchSamples = [];
+    el.gender.value = '';
+    el.umur.value = '';
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      voiceAnalysisActive = false;
+      return;
+    }
+
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then(function (stream) {
+      if (voiceAnalysisFinished) {
+        stream.getTracks().forEach(function (track) { track.stop(); });
+        return;
+      }
+      audioStream = stream;
+      var AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) {
+        stream.getTracks().forEach(function (track) { track.stop(); });
+        voiceAnalysisActive = false;
+        return;
+      }
+      audioContext = new AudioContext();
+      if (audioContext.state === 'suspended') audioContext.resume();
+      audioAnalyser = audioContext.createAnalyser();
+      audioAnalyser.fftSize = 2048;
+      audioSource = audioContext.createMediaStreamSource(stream);
+      audioSource.connect(audioAnalyser);
+      pitchTimer = setInterval(samplePitch, 80);
+      if (voiceAnalysisStopRequested) {
+        voiceStopTimer = setTimeout(stopVoiceAnalysis, 500);
+      }
+    }).catch(function () {
+      voiceAnalysisActive = false;
+      voiceAnalysisStopRequested = false;
+      audioStream = null;
+      flash('Analisis suara belum bisa dimulai. Izin mikrofon diperlukan; nama tetap bisa dicatat manual.', 'warn');
+    });
   }
 
   /* ---------- helpers ---------- */
@@ -429,6 +598,10 @@ input[type="text"]:focus { outline: none; border-color: var(--accent); box-shado
       if (e.state === 'idle') {
         clearTimeout(stopTimer);
         partial = '';
+        if (voiceAnalysisActive) {
+          voiceAnalysisStopRequested = true;
+          voiceStopTimer = setTimeout(stopVoiceAnalysis, 1200);
+        }
         handleEnd(e.reason);
       }
       renderHeard();
@@ -463,7 +636,10 @@ input[type="text"]:focus { outline: none; border-color: var(--accent); box-shado
     if (dict.active()) { dict.stop().catch(noop); return; }
     spoken = ''; partial = ''; accepting = true;
     el.nama.value = '';
+    el.gender.value = '';
+    el.umur.value = '';
     langTried = useLang;
+    startVoiceAnalysis();
     dict.start(useLang ? { language: 'id' } : undefined).catch(noop);
   });
 
@@ -502,7 +678,10 @@ input[type="text"]:focus { outline: none; border-color: var(--accent); box-shado
       li.className = 'row';
       var t = document.createElement('span'); t.className = 't'; t.textContent = fTime.format(r.at);
       var n = document.createElement('span'); n.className = 'n'; n.textContent = r.name;
-      var d = document.createElement('span'); d.className = 'd'; d.textContent = isToday ? '' : fShort.format(r.at);
+      var profile = [r.gender || '', r.ageRange || ''].filter(Boolean).join(' · ');
+      var d = document.createElement('span'); d.className = 'd';
+      d.textContent = profile || (isToday ? '' : fShort.format(r.at));
+      if (profile && !isToday) d.textContent = profile + ' · ' + fShort.format(r.at);
       var x = document.createElement('button');
       x.type = 'button';
       x.className = 'x' + (armed === r.id ? ' armed' : '');
@@ -537,6 +716,8 @@ input[type="text"]:focus { outline: none; border-color: var(--accent); box-shado
     accepting = false;
     spoken = ''; partial = '';
     el.nama.value = '';
+    el.gender.value = '';
+    el.umur.value = '';
     renderHeard();
     updateLead();
   }
@@ -551,7 +732,13 @@ input[type="text"]:focus { outline: none; border-color: var(--accent); box-shado
     accepting = false;
     if (dict && dict.active()) dict.stop().catch(noop);
     // The time is stamped at the moment of saving.
-    var rec = { id: 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: name.slice(0, 80), at: Date.now() };
+    var rec = {
+      id: 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      name: name.slice(0, 80),
+      at: Date.now(),
+      gender: el.gender.value,
+      ageRange: el.umur.value
+    };
     rows.unshift(rec);
     var ok = saveLocal();
     render();
@@ -588,9 +775,9 @@ input[type="text"]:focus { outline: none; border-color: var(--accent); box-shado
   el.unduh.addEventListener('click', function () {
     if (!rows.length) return;
     var asc = rows.slice().sort(function (a, b) { return a.at - b.at; });
-    var lines = ['No,Nama,Tanggal,Jam (WIB)'];
+    var lines = ['No,Nama,Perkiraan Jenis Suara,Perkiraan Umur,Tanggal,Jam (WIB)'];
     asc.forEach(function (r, i) {
-      lines.push([i + 1, q(r.name), fKey.format(r.at), fClock.format(r.at)].join(','));
+      lines.push([i + 1, q(r.name), q(r.gender || 'Belum terdeteksi'), q(r.ageRange || 'Belum terdeteksi'), fKey.format(r.at), fClock.format(r.at)].join(','));
     });
     var blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
     try {

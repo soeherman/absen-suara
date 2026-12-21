@@ -124,8 +124,12 @@ CARA PAKAI DI STAND
   3. Ketuk "Simpan kehadiran". Nama dan jam (WIB) masuk ke daftar.
   4. Salah catat? Ketuk "Hapus" di baris itu, lalu ketuk lagi
      ("Yakin hapus?") untuk menghapus.
-  5. "Unduh CSV" menyimpan daftar ke file yang bisa dibuka di Excel atau
-     Google Sheets. Kolomnya: No, Nama, Tanggal, Jam (WIB).
+  5. Aplikasi mencoba memperkirakan jenis suara dan rentang umur dari nada
+     dasar saat nama direkam. Hasil ini hanya perkiraan, bisa dikoreksi
+     pada pilihan sebelum disimpan, dan tidak mengenali identitas.
+  6. "Unduh CSV" menyimpan daftar ke file yang bisa dibuka di Excel atau
+     Google Sheets. Kolomnya: No, Nama, Perkiraan Jenis Suara,
+     Perkiraan Umur, Tanggal, Jam (WIB).
 
 Catatan: jam diambil dari jam perangkat dan ditampilkan dalam WIB.
 Pastikan jam tablet/laptop sudah benar sebelum acara.
