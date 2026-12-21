@@ -1,6 +1,6 @@
 /* Service worker: membuat aplikasi tetap bisa dibuka tanpa internet setelah dimuat sekali.
    Jika Anda mengubah index.html, naikkan nomor versi CACHE di bawah ini. */
-var CACHE = 'absen-panen-karya-v4';
+var CACHE = 'absen-panen-karya-v5';
 var FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', function (e) {

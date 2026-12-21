@@ -453,6 +453,7 @@ select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px
       try { audioContext.close(); } catch (e) {}
     }
     audioContext = null;
+    if (analysingAfter) { lockForm(false); updateLead(); }
 
     if (profile.pitch) {
       flash('Perkiraan suara (' + profile.pitch + ' Hz): ' + (profile.gender || 'jenis kelamin belum pasti') + ' · ' + profile.ageRange + '. Periksa sebelum disimpan.', 'warn');
@@ -487,7 +488,8 @@ select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px
         voiceAnalysisActive = false;
         return;
       }
-      audioContext = new AudioContext();
+      audioContext = primedContext || new AudioContext();
+      primedContext = null;
       if (audioContext.state === 'suspended') audioContext.resume();
       audioAnalyser = audioContext.createAnalyser();
       audioAnalyser.fftSize = 2048;
@@ -501,6 +503,7 @@ select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px
       voiceAnalysisActive = false;
       voiceAnalysisStopRequested = false;
       audioStream = null;
+      if (analysingAfter) { clearTimeout(voiceStopTimer); lockForm(false); updateLead(); }
       flash('Analisis suara belum bisa dimulai. Izin mikrofon diperlukan; nama tetap bisa dicatat manual.', 'warn');
     });
   }
@@ -606,6 +609,11 @@ select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px
       }
       renderHeard();
       updateMic();
+      if (e.state === 'idle' && bergantian && accepting && spoken.trim()) {
+        accepting = false;
+        lockForm(true);
+        setTimeout(analyseAfterName, 400);
+      }
     });
     updateMic();
   }
@@ -631,6 +639,26 @@ select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px
     }
   }
 
+  /* Di HP/tablet mikrofon hanya bisa dipakai satu proses: nama dulu, baru analisis suara. */
+  var bergantian = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  var primedContext = null, analysingAfter = false;
+
+  function lockForm(on) {
+    analysingAfter = on;
+    el.mic.disabled = on;
+    el.ulang.disabled = on;
+    var b = el.form.querySelector('button:not([type="button"]):not([type="reset"])');
+    if (b && b !== el.ulang) b.disabled = on;
+  }
+
+  function analyseAfterName() {
+    lockForm(true);
+    el.lead.textContent = 'Satu lagi: ucapkan "Saya hadir di Panen Karya".';
+    startVoiceAnalysis();
+    voiceStopTimer = setTimeout(stopVoiceAnalysis, 4500);
+  }
+
   el.mic.addEventListener('click', function () {
     if (!dict) return;
     if (dict.active()) { dict.stop().catch(noop); return; }
@@ -639,7 +667,12 @@ select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px
     el.gender.value = '';
     el.umur.value = '';
     langTried = useLang;
-    startVoiceAnalysis();
+    if (!bergantian) startVoiceAnalysis();
+    else {
+      // Disiapkan saat diketuk karena Safari mewajibkan sentuhan pengguna.
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx && !primedContext) { primedContext = new Ctx(); primedContext.resume(); }
+    }
     dict.start(useLang ? { language: 'id' } : undefined).catch(noop);
   });
 
